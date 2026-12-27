@@ -203,7 +203,27 @@ booking transaction. Verified result on live PostgreSQL 16: **5 × 201,
 | Frontend serve | `vite preview` + `curl` | index 200, bundle 200 (via `localhost:4173`; `127.0.0.1` is not bound by vite preview on this VM) |
 | `docker compose config` | `docker compose config -q` | exit 0; images pinned (`pgvector/pgvector:pg16`, `redis:7.2-alpine`) |
 | `docker compose up` | `docker compose up --build` | **Not executed on this VM.** Sandbox blocks container init (EPERM in `runc create`, same as task 4/5). **First run on a normal Docker host is still untested.** |
-| Watermark (criterion 6) | overlay implemented + `/me/watermark` verified | Overlay code + API verified live; **no real-browser screenshot was taken** — the build VM has no browser session, so the screenshot is owed in full delivery on a real browser. |
+| Watermark (criterion 6) | overlay implemented + `/me/watermark` verified + real-browser screenshots (`web/scripts/screenshots.mjs`, Chromium 1.66.1) | **Screenshots in `docs/screenshots/`** — `1806-watermark.png` (1440×900 viewport) + `1806-watermark-detail.png` (clipped region over the table). Overlay renders 24 tiled spans 「张伟 · GH-10086 · 2026-12-27」 (from live `GET /api/v1/me/watermark`), `rgba(0,0,0,0.07)`, 15px semibold, rotated −18°, fixed full-viewport, z-index 2000, pointer-events none. The text is **deliberately faint by design** — readable across the page and clearly legible in the detail crop, subtle at a glance in the full view. See [Screenshots](#screenshots-criterion-6). |
+
+## Screenshots (criterion 6)
+
+Real Chromium 1.66.1 screenshots (1440×900, deviceScaleFactor 2), taken
+2026-12-27 with `web/scripts/screenshots.mjs` against the seeded API +
+`vite preview` (API on 127.0.0.1:8000 with the seeded SQLite DB, frontend
+on 127.0.0.1:4173). The script also asserts the overlay in the DOM before
+shooting: 24 tiled spans, all reading 「张伟 · GH-10086 · 2026-12-27」,
+from the live `GET /api/v1/me/watermark` response
+(`{"name": "张伟", "employee_no": "GH-10086", "date": "2026-12-27"}`).
+
+| File | Proves |
+|---|---|
+| `docs/screenshots/1806-watermark.png` | Full workbench (candidates tab, 30 masked candidates) with the watermark tiled diagonally across the whole page — visible over the header, the filters and the table |
+| `docs/screenshots/1806-watermark-detail.png` | Same render, clipped to the table area at native resolution: the watermark text 「张伟 · GH-10086 · 2026-12-27」 is clearly legible across the rows |
+
+Honest note: the watermark is `rgba(0, 0, 0, 0.07)` — deliberately faint,
+as a watermark should be. In the full-page shot it reads as a subtle
+diagonal texture; zoom in (or see the detail crop) and every tile is
+legible. Nothing was darkened or enhanced for the screenshots.
 
 ## Repo layout
 
@@ -215,7 +235,9 @@ backend/                      FastAPI app (app/main.py, routers/, services/, mod
   Dockerfile                  python:3.12-slim (repo-root build context)
 web/                          Vite + React + Ant Design workbench
   src/App.jsx, src/api.js, src/components/
+  scripts/screenshots.mjs    criterion-6 screenshot script (2 shots)
   Dockerfile                  node:20-alpine build -> nginx:alpine
+docs/screenshots/              real-browser screenshots, see Screenshots above
 scripts/generate_leads.py     synthetic lead generator (100 rows, 15 duplicates)
 scripts/booking_race.py       50-way booking race (criterion 3)
 tests/                        pytest contract tests (conftest.py, test_api.py)
@@ -234,7 +256,8 @@ data/                         generated locally (app.db, vault-mock.json) — no
 - **Week 2 — Workbench depth + evidence.** Excel-import dedicated test;
   batch operations (bulk assign, bulk status); interview reminder hooks;
   export of the candidate list with watermark + export audit; watermark
-  screenshot taken in a real browser; load test on the booking endpoint
+  screenshot taken in a real browser (done 2026-12-27, see Screenshots);
+  load test on the booking endpoint
   (race at 200-way concurrency on Postgres).
 - **Week 3 — Acceptance evidence.** Re-run acceptance criteria 0–7 from
   the task (import 100 → dedup count; all-64-pairs state-machine test;
@@ -262,6 +285,9 @@ data/                         generated locally (app.db, vault-mock.json) — no
   （正则扫描无完整手机号）；查看完整号码须填理由 + 保险箱 mock 调用
   + 审计记录；标记不合适不填理由 400 拒绝。
 - **6) 页面水印** — MVP 已实现叠加层（`姓名 · 工号 · 日期`，接口已验），
-  **截图待正式交付在真实浏览器补**（本机构建机无浏览器会话）。
+  **真实浏览器截图已补**（见 [Screenshots](#screenshots-criterion-6)）：
+  1440×900 视口下 24 块平铺水印全屏覆盖，文字「张伟 · GH-10086 ·
+  2026-12-27」来自实时接口；颜色 `rgba(0,0,0,0.07)`，设计上就是淡的——
+  全屏看低调、细看可读，局部裁剪图里清晰可读。
 - **7) OpenAPI + 契约测试 + 一条命令全绿** — MVP 已证明：22 个路径的
   OpenAPI，83 个测试一条命令全绿，验证记录见上表。
